@@ -1,11 +1,174 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 차단바 · 통합 운영</title><link rel="stylesheet" href="./style.css"><script defer src="./vendor/tf.min.js"></script><script defer src="./vendor/teachablemachine-image.min.js"></script><script defer src="./model-lifecycle.js"></script><script defer src="./auto-policy.js"></script><script defer src="./serial-controller.js"></script><script defer src="./app.js"></script></head><body>
-<header><div class="brand"><span class="brandmark">AI</span><div><p class="eyebrow">SCHOOL GATE LAB</p><h1>차단바 통합 운영</h1></div></div><div class="headright"><span id="modeBadge" class="badge">장치 연결 대기</span><button id="resume" class="primary" hidden>운전 재개</button><button id="stop" class="stop">운전 중지</button></div></header>
-<main><section class="intro"><div><p class="eyebrow">TEACHABLE MACHINE × ARDUINO UNO</p><h2>감지하고, 판단하고, 움직입니다.</h2><p>티처블 머신의 이미지 모델로 통과 여부를 판단하고, USB로 차단바를 제어하세요.</p></div><div class="runpill" id="runState">수동 대기</div></section>
-<div class="notice" id="notice" role="status">웹앱을 준비하는 중입니다.</div>
-<div class="workspace"><aside class="setup"><section class="panel"><div class="sectiontitle"><h3>모델 연결</h3><span class="tag" id="modelStatus">미연결</span></div><label for="modelURL">티처블 머신 모델 URL</label><input id="modelURL" type="url" placeholder="https://teachablemachine.withgoogle.com/models/…/"><button id="loadModel" class="primary full">모델 불러오기</button><details><summary>다운로드한 모델 파일 사용</summary><p class="help">TensorFlow.js로 내보낸 model.json, metadata.json, weights.bin을 함께 선택하세요.</p><input id="modelFiles" type="file" multiple accept=".json,.bin" aria-label="모델 파일 3개 선택"><button id="loadFiles" class="full">선택한 파일 불러오기</button></details><p class="help">모델은 브라우저에서 실행됩니다. 카메라 영상은 서버에 전송하거나 저장하지 않습니다.</p></section>
-<section class="panel"><div class="sectiontitle"><h3>Arduino 연결</h3><span class="tag" id="boardStatus">미연결</span></div><label for="port">USB 시리얼 포트</label><div class="inline"><select id="port"><option value="">포트를 선택하세요</option></select><button id="refreshPorts" title="포트 새로고침">새로고침</button></div><div class="two"><button id="connect" class="primary">연결</button><button id="disconnect" disabled>연결 해제</button></div><p class="help">컴퓨터 Chrome·Edge 전용 · 연결 버튼을 누른 뒤 USB 포트를 선택하세요. Arduino IDE 시리얼 모니터는 닫아주세요.</p><details><summary>먼저 전용 Arduino 코드 업로드</summary><p class="help">자동 닫기를 지원하는 V2 코드를 아래 파일로 교체하세요. V2 확인 후 제어할 수 있습니다.</p><a href="./firmware/ai_gate_uno.ino" download="ai_gate_uno.ino">UNO 코드 다운로드</a><p class="help">Trig 9 · Echo 10 · 서보 6<br>빨강 LED 3 · 초록 LED 4</p></details></section>
-<section class="panel"><div class="sectiontitle"><h3>판단 설정</h3><span class="tag">접근 기준 15cm</span></div><label for="allowClass">통과 허용 클래스</label><select id="allowClass" disabled><option value="">모델을 먼저 불러오세요</option></select><label for="threshold">최소 예측 점수 <strong id="thresholdText">94%</strong></label><input id="threshold" type="range" min="50" max="99" step="1" value="94"><label for="frames">연속 확인 횟수</label><select id="frames"><option value="3">3회 연속</option><option value="5">5회 연속</option><option value="8">8회 연속</option></select><p class="help">5초 안에 조건을 충족하지 못하면 허용하지 않습니다. 점수는 정답률을 보장하지 않습니다.</p><p class="help">모델·카메라·Arduino가 준비되고 차단바가 닫혀 있으면 자동으로 대기합니다.</p><p id="readiness" class="help">모델 · 카메라 · Arduino를 준비하세요.</p></section></aside>
-<div class="center"><section class="panel cameraPanel"><div class="sectiontitle"><h3>카메라 · AI 미리보기</h3><span class="tag" id="cameraStatus">꺼짐</span></div><div class="cameraToolbar"><select id="cameraDevice" aria-label="카메라 선택"><option value="">기본 카메라</option></select><button id="cameraOn">카메라 켜기</button><button id="cameraOff" disabled>끄기</button></div><div id="cameraView" class="cameraView"><video id="video" autoplay muted playsinline></video><div class="frameGuide" id="frameGuide" hidden></div><div class="cameraEmpty" id="cameraEmpty"><div class="cameraIcon">▣</div><strong>카메라를 연결하세요</strong><span>모델을 불러오면 예측 결과가 표시됩니다.</span></div><div class="cameraLabel" id="cameraLabel" hidden>중앙 정사각형 영역으로 판단</div></div><label class="check"><input type="checkbox" id="mirror" checked> 좌우 반전 (학습할 때와 같은 방향)</label><div class="predictionHead"><span>현재 예측</span><strong id="topClass">—</strong><span id="topScore">—</span></div><div id="bars" class="bars"><p class="help">모델을 불러오면 클래스별 점수가 표시됩니다.</p></div><p class="help">미리보기는 계속 실행되며, 자동 운전 중에는 센서가 감지한 구간에서만 열기 조건을 확인합니다.</p></section>
-<section class="panel"><div class="sectiontitle"><h3>작동 기록</h3><a id="saveLog" href="#" download="gate_log.csv">CSV 저장</a></div><div class="log" id="log" aria-label="작동 기록"><p class="help">연결 · 감지 · 판단 · 명령 기록이 여기에 표시됩니다.</p></div></section></div>
-<aside class="output"><section class="panel gatePanel"><div class="sectiontitle"><h3>장치 상태</h3><span class="tag" id="gateBadge">확인 전</span></div><div class="gateScene"><div class="road"></div><div class="gatePost"></div><div class="barrier" id="barrier"></div><div class="traffic"><div id="redLamp" class="lamp red"></div><div id="greenLamp" class="lamp green"></div></div><div class="sceneCaption" id="sceneCaption">Arduino 연결 대기</div></div><div class="metrics"><div><span>센서 거리</span><strong id="distance">— <small>cm</small></strong></div><div><span>접근 상태</span><strong id="presence">대기</strong></div></div><div class="decision"><span>연속 확인</span><strong id="streak">0 / 3</strong></div><p id="closeCountdown" class="help" aria-live="polite" hidden></p><p id="boardNote" class="help">전용 Arduino 프로그램의 상태가 표시됩니다.</p><div class="manual"><h4>수동 시험</h4><div class="two"><button id="openGate" disabled>차단바 열기</button><button id="closeGate" disabled>차단바 닫기</button></div><p class="help">주변이 비어 있는지 확인하세요. 수동 제어 시 운전이 중지됩니다. 닫힘을 확인한 뒤 상단의 운전 재개를 누르세요.</p></div><div id="simulationTools" hidden><h4>시뮬레이션</h4><div class="two"><button id="simNear">접근 감지</button><button id="simFar">물체 이탈</button></div><p class="help">화면 시험용이며 실제 장치에 명령을 보내지 않습니다.</p></div></section><section class="panel compact"><h3>현재 구성</h3><p class="help">HC-SR04 1개 · SG90 1개<br>빨강·초록 LED · Arduino UNO</p><p class="help">물체가 센서에서 25cm 이상 벗어난 상태가 2초 유지되면 자동으로 닫고 다음 접근을 기다립니다. 닫는 중 재감지 시 다시 엽니다. 센서 1개로 실제 통과 완료를 확인하는 방식은 아닙니다.</p><p class="help">정지·연결 끊김 시에는 빨강불로 바꾸고 마지막 지시 각도를 유지합니다. 차단바 상태는 명령 각도와 대기시간 기준입니다. 실제 열림을 측정하는 위치 센서는 없습니다.</p></section></aside></div>
-<footer>학교 차단바 학습용 모형 · USB 전원 상태를 확인하세요. 컴퓨터 Chrome·Edge에서 사용하세요. Python 설치 없이 USB로 직접 연결합니다.</footer></main><canvas id="inferenceCanvas" width="224" height="224" hidden></canvas><dialog id="closeConfirm"><h3>차단바를 닫을까요?</h3><p>차단바 아래와 주변에 물체나 손이 없는지 확인하세요.</p><div class="two"><button id="confirmClose" class="primary">확인 · 닫기</button><button id="cancelClose">취소</button></div></dialog></body></html>
+<!doctype html>
+<html lang="ko">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>AI 차단바 · 통합 운영</title>
+    <link rel="stylesheet" href="./style.css">
+    <script defer src="./vendor/tf.min.js"></script>
+    <script defer src="./vendor/teachablemachine-image.min.js"></script>
+    <script defer src="./model-lifecycle.js"></script>
+    <script defer src="./auto-policy.js"></script>
+    <script defer src="./serial-controller.js"></script>
+    <script defer src="./app.js"></script>
+</head>
+
+<body>
+    <header>
+        <div class="brand"><span class="brandmark">AI</span>
+            <div>
+                <p class="eyebrow">SCHOOL GATE LAB</p>
+                <h1>차단바 통합 운영</h1>
+            </div>
+        </div>
+        <div class="headright"><span id="modeBadge" class="badge">장치 연결 대기</span><button id="resume" class="primary"
+                hidden>운전 재개</button><button id="stop" class="stop">운전 중지</button></div>
+    </header>
+    <main>
+        <section class="intro">
+            <div>
+
+                <h2>미래채움원주학교보안통합앱</h2>
+
+            </div>
+            <div class="runpill" id="runState">수동 대기</div>
+        </section>
+        <div class="notice" id="notice" role="status">웹앱을 준비하는 중입니다.</div>
+        <div class="workspace">
+            <aside class="setup">
+                <section class="panel">
+                    <div class="sectiontitle">
+                        <h3>모델 연결</h3><span class="tag" id="modelStatus">미연결</span>
+                    </div><label for="modelURL">티처블 머신 모델 URL</label><input id="modelURL" type="url"
+                        placeholder="https://teachablemachine.withgoogle.com/models/…/"><button id="loadModel"
+                        class="primary full">모델 불러오기</button>
+                    <details>
+                        <summary>다운로드한 모델 파일 사용</summary>
+                        <p class="help">TensorFlow.js로 내보낸 model.json, metadata.json, weights.bin을 함께 선택하세요.</p><input
+                            id="modelFiles" type="file" multiple accept=".json,.bin" aria-label="모델 파일 3개 선택"><button
+                            id="loadFiles" class="full">선택한 파일 불러오기</button>
+                    </details>
+                    <p class="help">모델은 브라우저에서 실행됩니다. 카메라 영상은 서버에 전송하거나 저장하지 않습니다.</p>
+                </section>
+                <section class="panel">
+                    <div class="sectiontitle">
+                        <h3>Arduino 연결</h3><span class="tag" id="boardStatus">미연결</span>
+                    </div><label for="port">USB 시리얼 포트</label>
+                    <div class="inline"><select id="port">
+                            <option value="">포트를 선택하세요</option>
+                        </select><button id="refreshPorts" title="포트 새로고침">새로고침</button></div>
+                    <div class="two"><button id="connect" class="primary">연결</button><button id="disconnect" disabled>연결
+                            해제</button></div>
+                    <p class="help">컴퓨터 Chrome·Edge 전용 · 연결 버튼을 누른 뒤 USB 포트를 선택하세요. Arduino IDE 시리얼 모니터는 닫아주세요.</p>
+                    <details>
+                        <summary>먼저 전용 Arduino 코드 업로드</summary>
+                        <p class="help">자동 닫기를 지원하는 V2 코드를 아래 파일로 교체하세요. V2 확인 후 제어할 수 있습니다.</p><a
+                            href="./firmware/ai_gate_uno.ino" download="ai_gate_uno.ino">UNO 코드 다운로드</a>
+                        <p class="help">Trig 9 · Echo 10 · 서보 6<br>빨강 LED 3 · 초록 LED 4</p>
+                    </details>
+                </section>
+                <section class="panel">
+                    <div class="sectiontitle">
+                        <h3>판단 설정</h3><span class="tag">접근 기준 15cm</span>
+                    </div><label for="allowClass">통과 허용 클래스</label><select id="allowClass" disabled>
+                        <option value="">모델을 먼저 불러오세요</option>
+                    </select><label for="threshold">최소 예측 점수 <strong id="thresholdText">94%</strong></label><input
+                        id="threshold" type="range" min="50" max="99" step="1" value="94"><label for="frames">연속 확인
+                        횟수</label><select id="frames">
+                        <option value="3">3회 연속</option>
+                        <option value="5">5회 연속</option>
+                        <option value="8">8회 연속</option>
+                    </select>
+                    <p class="help">5초 안에 조건을 충족하지 못하면 허용하지 않습니다. 점수는 정답률을 보장하지 않습니다.</p>
+                    <p class="help">모델·카메라·Arduino가 준비되고 차단바가 닫혀 있으면 자동으로 대기합니다.</p>
+                    <p id="readiness" class="help">모델 · 카메라 · Arduino를 준비하세요.</p>
+                </section>
+            </aside>
+            <div class="center">
+                <section class="panel cameraPanel">
+                    <div class="sectiontitle">
+                        <h3>카메라 · AI 미리보기</h3><span class="tag" id="cameraStatus">꺼짐</span>
+                    </div>
+                    <div class="cameraToolbar"><select id="cameraDevice" aria-label="카메라 선택">
+                            <option value="">기본 카메라</option>
+                        </select><button id="cameraOn">카메라 켜기</button><button id="cameraOff" disabled>끄기</button></div>
+                    <div id="cameraView" class="cameraView"><video id="video" autoplay muted playsinline></video>
+                        <div class="frameGuide" id="frameGuide" hidden></div>
+                        <div class="cameraEmpty" id="cameraEmpty">
+                            <div class="cameraIcon">▣</div><strong>카메라를 연결하세요</strong><span>모델을 불러오면 예측 결과가
+                                표시됩니다.</span>
+                        </div>
+                        <div class="cameraLabel" id="cameraLabel" hidden>중앙 정사각형 영역으로 판단</div>
+                    </div><label class="check"><input type="checkbox" id="mirror" checked> 좌우 반전 (학습할 때와 같은 방향)</label>
+                    <div class="predictionHead"><span>현재 예측</span><strong id="topClass">—</strong><span
+                            id="topScore">—</span></div>
+                    <div id="bars" class="bars">
+                        <p class="help">모델을 불러오면 클래스별 점수가 표시됩니다.</p>
+                    </div>
+                    <p class="help">미리보기는 계속 실행되며, 자동 운전 중에는 센서가 감지한 구간에서만 열기 조건을 확인합니다.</p>
+                </section>
+                <section class="panel">
+                    <div class="sectiontitle">
+                        <h3>작동 기록</h3><a id="saveLog" href="#" download="gate_log.csv">CSV 저장</a>
+                    </div>
+                    <div class="log" id="log" aria-label="작동 기록">
+                        <p class="help">연결 · 감지 · 판단 · 명령 기록이 여기에 표시됩니다.</p>
+                    </div>
+                </section>
+            </div>
+            <aside class="output">
+                <section class="panel gatePanel">
+                    <div class="sectiontitle">
+                        <h3>장치 상태</h3><span class="tag" id="gateBadge">확인 전</span>
+                    </div>
+                    <div class="gateScene">
+                        <div class="road"></div>
+                        <div class="gatePost"></div>
+                        <div class="barrier" id="barrier"></div>
+                        <div class="traffic">
+                            <div id="redLamp" class="lamp red"></div>
+                            <div id="greenLamp" class="lamp green"></div>
+                        </div>
+                        <div class="sceneCaption" id="sceneCaption">Arduino 연결 대기</div>
+                    </div>
+                    <div class="metrics">
+                        <div><span>센서 거리</span><strong id="distance">— <small>cm</small></strong></div>
+                        <div><span>접근 상태</span><strong id="presence">대기</strong></div>
+                    </div>
+                    <div class="decision"><span>연속 확인</span><strong id="streak">0 / 3</strong></div>
+                    <p id="closeCountdown" class="help" aria-live="polite" hidden></p>
+                    <p id="boardNote" class="help">전용 Arduino 프로그램의 상태가 표시됩니다.</p>
+                    <div class="manual">
+                        <h4>수동 시험</h4>
+                        <div class="two"><button id="openGate" disabled>차단바 열기</button><button id="closeGate"
+                                disabled>차단바 닫기</button></div>
+                        <p class="help">주변이 비어 있는지 확인하세요. 수동 제어 시 운전이 중지됩니다. 닫힘을 확인한 뒤 상단의 운전 재개를 누르세요.</p>
+                    </div>
+                    <div id="simulationTools" hidden>
+                        <h4>시뮬레이션</h4>
+                        <div class="two"><button id="simNear">접근 감지</button><button id="simFar">물체 이탈</button></div>
+                        <p class="help">화면 시험용이며 실제 장치에 명령을 보내지 않습니다.</p>
+                    </div>
+                </section>
+                <section class="panel compact">
+                    <h3>현재 구성</h3>
+                    <p class="help">HC-SR04 1개 · SG90 1개<br>빨강·초록 LED · Arduino UNO</p>
+                    <p class="help">물체가 센서에서 25cm 이상 벗어난 상태가 2초 유지되면 자동으로 닫고 다음 접근을 기다립니다. 닫는 중 재감지 시 다시 엽니다. 센서 1개로 실제
+                        통과 완료를 확인하는 방식은 아닙니다.</p>
+                    <p class="help">정지·연결 끊김 시에는 빨강불로 바꾸고 마지막 지시 각도를 유지합니다. 차단바 상태는 명령 각도와 대기시간 기준입니다. 실제 열림을 측정하는 위치
+                        센서는 없습니다.</p>
+                </section>
+            </aside>
+        </div>
+        <footer>학교 차단바 학습용 모형 · USB 전원 상태를 확인하세요. 컴퓨터 Chrome·Edge에서 사용하세요. Python 설치 없이 USB로 직접 연결합니다.</footer>
+    </main><canvas id="inferenceCanvas" width="224" height="224" hidden></canvas>
+    <dialog id="closeConfirm">
+        <h3>차단바를 닫을까요?</h3>
+        <p>차단바 아래와 주변에 물체나 손이 없는지 확인하세요.</p>
+        <div class="two"><button id="confirmClose" class="primary">확인 · 닫기</button><button id="cancelClose">취소</button>
+        </div>
+    </dialog>
+</body>
+
+</html>
