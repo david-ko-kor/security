@@ -1,0 +1,8 @@
+[build]
+  publish = "dist"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Permissions-Policy = "serial=(self), camera=(self)"
+    X-Content-Type-Options = "nosniff"

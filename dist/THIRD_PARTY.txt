@@ -1,0 +1,14 @@
+Bundled JavaScript distributions (license banners retained):
+
+TensorFlow.js 1.3.1
+Source: https://github.com/tensorflow/tfjs
+Distribution: https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js
+License: Apache-2.0, https://github.com/tensorflow/tfjs/blob/master/LICENSE
+
+@teachablemachine/image 0.8.5
+Source: https://github.com/googlecreativelab/teachablemachine-community
+Distribution: https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js
+License: Apache-2.0 (distribution notices retained)
+
+Python dependency pyserial 3.5 is installed from PyPI on first run (BSD license).
+Arduino Servo is installed separately through Arduino IDE Library Manager.
